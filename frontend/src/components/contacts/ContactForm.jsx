@@ -3,7 +3,7 @@ import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
 import { RESPONSE_STATUSES, REFERRAL_STATUSES } from '../../data/constants';
 import { createEmptyContact } from '../../data/defaults';
-import { todayISO } from '../../utils/dates';
+import { todayISO, formatDate } from '../../utils/dates';
 
 export default function ContactForm({ initialData, onClose }) {
   const [form, setForm] = useState(createEmptyContact());
@@ -54,7 +54,10 @@ export default function ContactForm({ initialData, onClose }) {
         {renderInput('Date First Contacted', 'firstContacted', 'date')}
         {renderSelect('Response Status', 'responseStatus', RESPONSE_STATUSES)}
         {renderSelect('Referral Status', 'referralStatus', REFERRAL_STATUSES)}
-        <div className="col-md-6 mb-3"><label className="form-label">Next Follow-up Date</label><input type="date" className="form-control" name="nextFollowUp" value={form.nextFollowUp || ''} onChange={handleChange} /></div>
+        <div className="col-md-6 mb-3">
+          <label className="form-label">Next Follow-up (Auto)</label>
+          <input type="text" className="form-control bg-light text-muted" value={form.nextFollowUp ? formatDate(form.nextFollowUp) : '—'} readOnly />
+        </div>
         <div className="col-12 mb-3"><label className="form-label">Notes</label><textarea className="form-control" name="notes" rows="2" value={form.notes || ''} onChange={handleChange}></textarea></div>
         {form.company.trim().length > 0 && (
           <div className="col-12 mb-3 border-top pt-3">

@@ -5,23 +5,31 @@ import TaskForm from '../components/tasks/TaskForm';
 import TaskList from '../components/tasks/TaskList';
 import Modal from '../components/ui/Modal';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
-import { Plus, Calendar, Bell, Target, Sparkles } from 'lucide-react';
+import { Plus, Calendar, Bell, Target, Sparkles, AlertTriangle } from 'lucide-react';
 import { todayISO, toISODate, formatDate } from '../utils/dates';
 import { QUOTES } from '../data/quotes';
 import ApplicationForm from '../components/applications/ApplicationForm';
+import ApplicationDetails from '../components/applications/ApplicationDetails';
 import ContactForm from '../components/contacts/ContactForm';
+import ContactDetails from '../components/contacts/ContactDetails';
 
 export default function DailyActivity() {
-  const { tasks, applications, contacts, deleteTask, toggleTask, saveDailyNote, dailyNotes, preferences } = useData();
+  const { tasks, applications, contacts, deleteTask, toggleTask, rescheduleTask, saveDailyNote, dailyNotes, preferences } = useData();
   const toast = useToast();
-  
+
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
   const [deletingTask, setDeletingTask] = useState(null);
-  
+
   const [viewingAppId, setViewingAppId] = useState(null);
   const [viewingContactId, setViewingContactId] = useState(null);
+  const [editingApp, setEditingApp] = useState(null);
+  const [editingContact, setEditingContact] = useState(null);
+
+  const today = todayISO();
+  const isPast = selectedDate < today;
+  const isToday = selectedDate === today;
 
   const currentNote = dailyNotes.find(n => n.date === selectedDate);
   const [accomplished, setAccomplished] = useState('');
@@ -37,49 +45,51 @@ export default function DailyActivity() {
 
   const handleSaveNote = () => { saveDailyNote(selectedDate, { accomplished, problems, tomorrow, otherNotes }); toast.success('Daily log saved'); };
 
-  const filteredTasks = useMemo(() => {
+  const dateTasks = useMemo(() => {
     const target = toISODate(selectedDate);
     return tasks.filter(t => {
+      if (t.completed) return toISODate(t.completedAt) === target;
       const due = toISODate(t.date);
-      if (t.completed) {
-        const completedDate = toISODate(t.completedAt);
-        return completedDate >= target;
-      }
-      return due >= target;
+      if (target === today) return due >= today;
+      return due === target;
     });
-  }, [tasks, selectedDate]);
+  }, [tasks, selectedDate, today]);
 
-  const pendingTasks = filteredTasks.filter(t => !t.completed);
-  const completedTasks = filteredTasks.filter(t => t.completed);
+  const pendingTasks = dateTasks.filter(t => !t.completed);
+  const completedTasks = dateTasks.filter(t => t.completed);
+
+  const missedTasks = useMemo(() => {
+    return tasks
+      .filter(t => !t.completed && toISODate(t.date) < today)
+      .sort((a, b) => toISODate(a.date).localeCompare(toISODate(b.date)));
+  }, [tasks, today]);
 
   const dueFollowUps = useMemo(() => {
-    const today = todayISO();
     const list = [];
     applications.forEach(a => {
-      if (a.followUpDate && a.followUpDate <= today && !['Selected','Rejected','Withdrawn','No Response'].includes(a.status)) {
-        list.push({ type: 'App', id: a.id, name: a.company, sub: a.jobTitle, date: a.followUpDate });
+      if (a.status === 'Follow-up') {
+        list.push({ type: 'App', id: a.id, name: a.company, sub: a.jobTitle, date: a.followUpDate || today });
       }
     });
     contacts.forEach(c => {
-      if (c.nextFollowUp && c.nextFollowUp <= today && c.responseStatus !== 'No Response') {
-        list.push({ type: 'Contact', id: c.id, name: c.fullName, sub: c.company, date: c.nextFollowUp });
+      if (c.responseStatus === 'Follow-up') {
+        list.push({ type: 'Contact', id: c.id, name: c.fullName, sub: c.company || c.designation, date: c.nextFollowUp || today });
       }
     });
     return list.sort((a, b) => a.date.localeCompare(b.date));
-  }, [applications, contacts]);
+  }, [applications, contacts, today]);
 
   const recApps = preferences?.recommendApps || 10;
   const recContacts = preferences?.recommendContacts || 5;
-  const todaysApps = applications.filter(a => a.appliedDate === todayISO()).length;
-  const todaysContacts = contacts.filter(c => c.firstContacted === todayISO()).length;
-  
+  const todaysApps = applications.filter(a => a.appliedDate === today).length;
+  const todaysContacts = contacts.filter(c => c.firstContacted === today).length;
+
   const recTasks = [];
   if (preferences.showRecommendations !== false) {
     if (todaysApps < recApps) recTasks.push({ type: 'app', label: `Apply to ${recApps - todaysApps} more companies` });
     if (todaysContacts < recContacts) recTasks.push({ type: 'contact', label: `Contact ${recContacts - todaysContacts} more recruiters` });
   }
 
-  // Quotes Logic
   const [quotes, setQuotes] = useState([]);
   useEffect(() => {
     if (preferences.showMotivationalPics === false) { setQuotes([]); return; }
@@ -96,11 +106,30 @@ export default function DailyActivity() {
     if (deletingTask) { deleteTask(deletingTask.id); toast.success('Task deleted'); setDeletingTask(null); }
   };
 
+  const handleReschedule = (task) => {
+    rescheduleTask(task.id, today);
+    toast.success('Task moved to today');
+  };
+
+  const handleEditAppFromDetails = (app) => {
+    setViewingAppId(null);
+    setEditingApp(app);
+  };
+
+  const handleEditContactFromDetails = (contact) => {
+    setViewingContactId(null);
+    setEditingContact(contact);
+  };
+
   return (
     <div className="page-container">
       <div className="page-header">
         <h1>Daily Activity</h1>
-        <button className="btn btn-primary" onClick={() => { setEditingTask(null); setIsFormOpen(true); }}>
+        <button
+          className="btn btn-primary"
+          onClick={() => { setEditingTask(null); setIsFormOpen(true); }}
+          disabled={!isToday}
+        >
           <Plus size={16} className="me-1"/> Add Task
         </button>
       </div>
@@ -109,15 +138,51 @@ export default function DailyActivity() {
         <div className="col-lg-8">
           <div className="card mb-4">
             <div className="card-header bg-transparent d-flex justify-content-between align-items-center py-3">
-              <h5 className="mb-0 d-flex align-items-center gap-2"><Calendar size={18}/> Tasks for {formatDate(selectedDate)}</h5>
-              <input type="date" className="form-control form-control-sm" style={{ width: 'auto' }} value={selectedDate} max={todayISO()} onChange={e => setSelectedDate(e.target.value)} />
+              <h5 className="mb-0 d-flex align-items-center gap-2">
+                <Calendar size={18}/> Tasks for {formatDate(selectedDate)}
+              </h5>
+              <input type="date" className="form-control form-control-sm" style={{ width: 'auto' }} value={selectedDate} max={today} onChange={e => setSelectedDate(e.target.value)} />
             </div>
             <div className="card-body">
+              {missedTasks.length > 0 && isToday && (
+                <div className="mb-4">
+                  <div className="alert alert-warning d-flex align-items-center gap-2 py-2 mb-2">
+                    <AlertTriangle size={16} />
+                    <span className="fw-semibold">Missed / Overdue ({missedTasks.length})</span>
+                    <span className="text-muted small ms-auto">Move these to today to act on them</span>
+                  </div>
+                  <TaskList
+                    tasks={missedTasks}
+                    showDate={true}
+                    readOnly={false}
+                    onReschedule={handleReschedule}
+                    onToggle={() => {}}
+                    onEdit={() => {}}
+                    onDelete={() => {}}
+                  />
+                  <hr className="my-4" />
+                </div>
+              )}
+
               <h6 className="text-muted mb-3">Pending ({pendingTasks.length})</h6>
-              <TaskList tasks={pendingTasks} onToggle={toggleTask} onEdit={(t) => { setEditingTask(t); setIsFormOpen(true); }} onDelete={setDeletingTask} showDate={true} />
+              <TaskList
+                tasks={pendingTasks}
+                onToggle={toggleTask}
+                onEdit={(t) => { setEditingTask(t); setIsFormOpen(true); }}
+                onDelete={setDeletingTask}
+                showDate={true}
+                readOnly={isPast}
+              />
               <hr className="my-4" />
               <h6 className="text-muted mb-3">Completed ({completedTasks.length})</h6>
-              <TaskList tasks={completedTasks} onToggle={toggleTask} onEdit={(t) => { setEditingTask(t); setIsFormOpen(true); }} onDelete={setDeletingTask} showDate={true} />
+              <TaskList
+                tasks={completedTasks}
+                onToggle={toggleTask}
+                onEdit={(t) => { setEditingTask(t); setIsFormOpen(true); }}
+                onDelete={setDeletingTask}
+                showDate={true}
+                readOnly={isPast}
+              />
             </div>
           </div>
 
@@ -167,7 +232,6 @@ export default function DailyActivity() {
             </div>
           )}
 
-          {/* Motivational Quotes - With Text Overlay */}
           {quotes.length > 0 && (
             <div className="d-flex flex-column gap-3 flex-grow-1">
               {quotes.map((q, i) => (
@@ -189,11 +253,19 @@ export default function DailyActivity() {
       </Modal>
 
       <Modal isOpen={!!viewingAppId} onClose={() => setViewingAppId(null)} title="Application Details" size="lg">
-        <ApplicationForm initialData={applications.find(a => a.id === viewingAppId)} onClose={() => setViewingAppId(null)} />
+        <ApplicationDetails app={applications.find(a => a.id === viewingAppId)} onEdit={handleEditAppFromDetails} />
       </Modal>
 
       <Modal isOpen={!!viewingContactId} onClose={() => setViewingContactId(null)} title="Contact Details" size="lg">
-        <ContactForm initialData={contacts.find(c => c.id === viewingContactId)} onClose={() => setViewingContactId(null)} />
+        <ContactDetails contactId={viewingContactId} applications={applications} onEdit={handleEditContactFromDetails} />
+      </Modal>
+
+      <Modal isOpen={!!editingApp} onClose={() => setEditingApp(null)} title="Edit Application" size="lg">
+        <ApplicationForm initialData={editingApp} onClose={() => setEditingApp(null)} />
+      </Modal>
+
+      <Modal isOpen={!!editingContact} onClose={() => setEditingContact(null)} title="Edit Contact" size="lg">
+        <ContactForm initialData={editingContact} onClose={() => setEditingContact(null)} />
       </Modal>
 
       <ConfirmDialog isOpen={!!deletingTask} title="Delete Task" message="Are you sure you want to delete this task?" onConfirm={handleDelete} onCancel={() => setDeletingTask(null)} />

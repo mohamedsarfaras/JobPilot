@@ -16,20 +16,28 @@ export default function TaskForm({ initialData, onClose }) {
   }, [initialData]);
 
   const handleChange = (e) => { const { name, value } = e.target; setForm(prev => ({ ...prev, [name]: value })); };
+
   const handleSubmit = (e) => {
     e.preventDefault();
+    const today = todayISO();
     if (!form.title.trim() || !form.date) { toast.error('Title and Date required.'); return; }
+    if (form.date < today) { toast.error('Cannot add or move a task to a past date.'); return; }
     if (initialData) { updateTask(initialData.id, form); toast.success('Task updated'); }
     else { addTask(form); toast.success('Task added'); }
     onClose();
   };
+
+  const today = todayISO();
 
   return (
     <form onSubmit={handleSubmit}>
       <div className="row g-2">
         <div className="col-12 mb-3"><label className="form-label">Task Title <span className="required">*</span></label><input type="text" className="form-control" name="title" value={form.title || ''} onChange={handleChange} required /></div>
         <div className="col-12 mb-3"><label className="form-label">Description</label><textarea className="form-control" name="description" rows="2" value={form.description || ''} onChange={handleChange}></textarea></div>
-        <div className="col-md-6 mb-3"><label className="form-label">Date <span className="required">*</span></label><input type="date" className="form-control" name="date" value={form.date || ''} onChange={handleChange} required /></div>
+        <div className="col-md-6 mb-3">
+          <label className="form-label">Date <span className="required">*</span></label>
+          <input type="date" className="form-control" name="date" value={form.date || ''} onChange={handleChange} min={today} required />
+        </div>
         <div className="col-md-6 mb-3">
           <label className="form-label">Category</label>
           <select className="form-select" name="category" value={form.category || ''} onChange={handleChange}>

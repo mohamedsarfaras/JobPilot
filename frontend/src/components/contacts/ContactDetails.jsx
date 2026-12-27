@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { formatDate, formatDateTime } from '../../utils/dates';
 import { useData } from '../../context/DataContext';
 import { useToast } from '../../context/ToastContext';
-import { MessageSquare, Plus, ExternalLink, Mail } from 'lucide-react';
+import { MessageSquare, Plus, ExternalLink, Mail, Edit2 } from 'lucide-react';
+import { STATUS_BADGE_CLASS } from '../../data/constants';
 
-export default function ContactDetails({ contactId, applications }) {
+export default function ContactDetails({ contactId, applications, onEdit }) {
   const { contacts, updateContact } = useData();
   const toast = useToast();
   const [newNote, setNewNote] = useState('');
@@ -22,6 +23,8 @@ export default function ContactDetails({ contactId, applications }) {
     toast.success('Conversation logged');
   };
 
+  const badgeClass = STATUS_BADGE_CLASS[contact.responseStatus] || 'bg-secondary';
+
   return (
     <div>
       <div className="d-flex justify-content-between align-items-start mb-3">
@@ -29,11 +32,16 @@ export default function ContactDetails({ contactId, applications }) {
           <h4 className="mb-1">{contact.fullName}</h4>
           <div className="text-muted">{contact.designation ? `${contact.designation} • ` : ''}{contact.company || 'Independent'}</div>
         </div>
-        <span className={`badge ${contact.responseStatus === 'Replied' ? 'bg-success' : contact.responseStatus === 'No Response' ? 'bg-danger' : 'bg-secondary'}`} style={{ padding: '0.4rem 0.75rem' }}>
-          {contact.responseStatus}
-        </span>
+        <div className="d-flex align-items-center gap-2">
+          <span className={`badge ${badgeClass}`} style={{ padding: '0.4rem 0.75rem' }}>{contact.responseStatus}</span>
+          {onEdit && (
+            <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => onEdit(contact)} title="Edit contact">
+              <Edit2 size={14} className="me-1"/> Edit
+            </button>
+          )}
+        </div>
       </div>
-      
+
       <div className="row g-3 mb-4">
         <div className="col-sm-6 col-md-4"><small className="text-muted d-block">Contact Type</small>{contact.contactType}</div>
         <div className="col-sm-6 col-md-4">

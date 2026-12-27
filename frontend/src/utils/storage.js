@@ -1,5 +1,5 @@
 import { STORAGE_KEYS, DATA_VERSION } from '../data/constants';
-import { defaultCollections, defaultProfile, defaultCategories } from '../data/defaults';
+import { defaultCollections, defaultProfile, defaultCategories, defaultCareerRoles } from '../data/defaults';
 
 export function safeParse(json, fallback) {
   try { const v = JSON.parse(json); return v == null ? fallback : v; }
@@ -27,6 +27,7 @@ export function loadAll() {
     preferences:   readKey(STORAGE_KEYS.PREFERENCES,  defaultCollections[STORAGE_KEYS.PREFERENCES]),
     profile:       readKey(STORAGE_KEYS.PROFILE,      defaultProfile),
     categories:    readKey(STORAGE_KEYS.CATEGORIES,   defaultCategories),
+    careerRoles:   readKey(STORAGE_KEYS.CAREER_ROLES, defaultCareerRoles),
     version:       readKey(STORAGE_KEYS.VERSION, DATA_VERSION),
   };
 }
@@ -38,6 +39,7 @@ export function saveAll(state) {
   writeKey(STORAGE_KEYS.PREFERENCES,  state.preferences ?? {});
   writeKey(STORAGE_KEYS.PROFILE,      state.profile ?? {});
   writeKey(STORAGE_KEYS.CATEGORIES,   state.categories ?? {});
+  writeKey(STORAGE_KEYS.CAREER_ROLES, state.careerRoles ?? []);
   writeKey(STORAGE_KEYS.VERSION,      DATA_VERSION);
 }
 export function clearAll() { Object.values(STORAGE_KEYS).forEach(removeKey); }

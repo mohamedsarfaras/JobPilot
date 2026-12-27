@@ -1,7 +1,8 @@
 import { STATUS_CLASS_MAP } from '../../data/constants';
 import { formatDate, formatDateTime } from '../../utils/dates';
+import { Edit2 } from 'lucide-react';
 
-export default function ApplicationDetails({ app }) {
+export default function ApplicationDetails({ app, onEdit }) {
   if (!app) return null;
   
   return (
@@ -11,7 +12,14 @@ export default function ApplicationDetails({ app }) {
           <h4 className="mb-1">{app.jobTitle}</h4>
           <div className="text-muted">{app.company} • {app.location || 'No location'}</div>
         </div>
-        <span className={`badge-status status-${STATUS_CLASS_MAP[app.status] || 'applied'}`}>{app.status}</span>
+        <div className="d-flex align-items-center gap-2">
+          <span className={`badge-status status-${STATUS_CLASS_MAP[app.status] || 'applied'}`}>{app.status}</span>
+          {onEdit && (
+            <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => onEdit(app)} title="Edit application">
+              <Edit2 size={14} className="me-1"/> Edit
+            </button>
+          )}
+        </div>
       </div>
       
       <div className="row g-3 mb-4">

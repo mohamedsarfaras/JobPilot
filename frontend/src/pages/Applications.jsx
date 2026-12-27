@@ -40,6 +40,12 @@ export default function Applications() {
     }
   };
 
+  const handleEditFromDetails = (app) => {
+    setViewingApp(null);
+    setEditingApp(app);
+    setIsFormOpen(true);
+  };
+
   return (
     <div className="page-container">
       <div className="page-header">
@@ -94,7 +100,7 @@ export default function Applications() {
       </Modal>
 
       <Modal isOpen={!!viewingApp} onClose={() => setViewingApp(null)} title="Application Details" size="lg">
-        <ApplicationDetails app={viewingApp} />
+        <ApplicationDetails app={viewingApp} onEdit={handleEditFromDetails} />
       </Modal>
 
       <ConfirmDialog isOpen={!!deletingApp} title="Delete Application" message={`Are you sure you want to delete your application for ${deletingApp?.jobTitle} at ${deletingApp?.company}? This cannot be undone.`} onConfirm={handleDelete} onCancel={() => setDeletingApp(null)} />

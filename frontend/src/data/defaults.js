@@ -8,14 +8,14 @@ export const defaultPreferences = {
   showMotivationalPics: true 
 };
 export const defaultProfile = { 
-  name: '', email: '', phone: '', linkedin: '', github: '', portfolio: '', resumeUrl: '', aboutMe: '', 
-  profilePic: '' 
+  name: '', email: '', phone: '', linkedin: '', github: '', portfolio: '', profilePic: ''
 };
 export const defaultCategories = {
   sources: APPLICATION_SOURCES.map(s => s === 'Indeed' ? 'Emails' : s),
   contactTypes: [...CONTACT_TYPES],
   taskCategories: TASK_CATEGORIES.filter(c => c !== 'Networking'),
 };
+export const defaultCareerRoles = [];
 
 export const defaultCollections = {
   [STORAGE_KEYS.APPLICATIONS]: [],
@@ -25,6 +25,7 @@ export const defaultCollections = {
   [STORAGE_KEYS.PREFERENCES]:  defaultPreferences,
   [STORAGE_KEYS.PROFILE]:      defaultProfile,
   [STORAGE_KEYS.CATEGORIES]:   defaultCategories,
+  [STORAGE_KEYS.CAREER_ROLES]: defaultCareerRoles,
 };
 
 export function createEmptyApplication() {
@@ -35,7 +36,7 @@ export function createEmptyApplication() {
 export function createEmptyContact() {
   return { fullName:'', company:'', designation:'', contactType:'Recruiter', linkedinUrl:'',
     email:'', firstContacted:'', responseStatus:'Not Contacted', referralStatus:'Not Requested',
-    nextFollowUp:'', notes:'', conversationHistory:[] };
+    nextFollowUp:'', followUpStartedAt:null, notes:'', conversationHistory:[] };
 }
 export function createEmptyTask() {
   return { title:'', description:'', date:'', category:'Job Applications', priority:'Medium',
@@ -43,4 +44,7 @@ export function createEmptyTask() {
 }
 export function createEmptyDailyNote() {
   return { date:'', accomplished:'', problems:'', tomorrow:'', otherNotes:'' };
+}
+export function createEmptyCareerRole() {
+  return { title:'', aboutMe:'', resumeUrl:'', portfolioUrl:'', skills:[], projects:[], isPrimary:false };
 }

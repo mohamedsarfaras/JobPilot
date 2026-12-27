@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
 import { useData } from '../context/DataContext';
-import { Briefcase, Users, CalendarCheck, TrendingUp, Award, XCircle, ArrowRight, Flame, CheckCircle2, Circle, FileText } from 'lucide-react';
+import { Briefcase, Users, CalendarCheck, TrendingUp, Award, XCircle, ArrowRight, Flame, CheckCircle2, Circle, FileText, Mail, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { todayISO } from '../utils/dates';
 import { STATUS_CLASS_MAP } from '../data/constants';
+import CareerSnapshot from '../components/dashboard/CareerSnapshot';
 
 export default function Dashboard() {
-  const { applications, contacts, tasks, dailyNotes, streak, profile } = useData();
+  const { applications, contacts, tasks, dailyNotes, streak, profile, careerRoles } = useData();
 
   const stats = useMemo(() => {
     let interviews = 0, offers = 0, rejections = 0;
@@ -28,7 +29,7 @@ export default function Dashboard() {
   const today = todayISO();
   const todaysTasks = useMemo(() => tasks.filter(t => t.date === today && !t.completed), [tasks, today]);
   const todaysNote = useMemo(() => dailyNotes.find(n => n.date === today), [dailyNotes, today]);
-  
+
   const initials = profile.name ? profile.name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase() : 'U';
 
   return (
@@ -58,48 +59,6 @@ export default function Dashboard() {
         <div className="col-lg-4"><div className="card h-100"><div className="card-header bg-transparent border-0 pt-4 pb-0 d-flex justify-content-between align-items-center"><h5 className="mb-0">Recent Applications</h5><Link to="/applications" className="small text-decoration-none">View All</Link></div><div className="card-body">{recentApps.length === 0 ? <div className="text-muted small">No applications yet.</div> : (<div className="d-flex flex-column gap-3">{recentApps.map(a => (<div key={a.id} className="d-flex justify-content-between align-items-center border-bottom pb-2"><div><div className="fw-semibold">{a.company}</div><div className="text-muted small">{a.jobTitle}</div></div><span className={`badge-status status-${STATUS_CLASS_MAP[a.status] || 'applied'}`}>{a.status}</span></div>))}</div>)}</div></div></div>
       </div>
 
-      <div className="row g-4 mb-4">
-        <div className="col-md-6"><div className="card h-100"><div className="card-header bg-transparent border-0 pt-4 pb-0 d-flex justify-content-between align-items-center"><h5 className="mb-0">Recent Networking</h5><Link to="/people" className="small text-decoration-none">View All</Link></div><div className="card-body">{recentContacts.length === 0 ? <div className="text-muted small">No contacts yet.</div> : (<div className="d-flex flex-column gap-3">{recentContacts.map(c => (<div key={c.id} className="d-flex justify-content-between align-items-center border-bottom pb-2"><div><div className="fw-semibold">{c.fullName}</div><div className="text-muted small">{c.company} • {c.contactType}</div></div><span className={`badge ${c.responseStatus === 'Replied' ? 'bg-success' : c.responseStatus === 'No Response' ? 'bg-danger' : 'bg-secondary'}`}>{c.responseStatus}</span></div>))}</div>)}</div></div></div>
-        <div className="col-md-6">
-          <div className="card h-100">
-            <div className="card-body d-flex flex-column">
-              <h5 className="mb-3">Career Snapshot</h5>
-              {profile.name ? (
-                <>
-                  <div className="d-flex justify-content-between align-items-start mb-2">
-                    <div>
-                      <div className="fw-bold fs-5">{profile.name}</div>
-                      <div className="text-muted mb-2">{profile.email}</div>
-                    </div>
-                    <div className="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm overflow-hidden" style={{ width: 64, height: 64, fontSize: 22, fontWeight: 600 }}>
-                      {profile.profilePic ? <img src={profile.profilePic} alt="User" className="w-100 h-100 object-fit-cover" /> : initials}
-                    </div>
-                  </div>
-                  <div className="text-muted small mb-4 text-truncate-2 flex-grow-1">{profile.aboutMe || 'No bio added yet. Update your profile in settings.'}</div>
-                  
-                  <div className="row g-2">
-                    <div className="col-6 col-sm-3">
-                      {profile.linkedin ? <a href={profile.linkedin} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm w-100">LinkedIn</a> : <button className="btn btn-outline-secondary btn-sm w-100" disabled>LinkedIn</button>}
-                    </div>
-                    <div className="col-6 col-sm-3">
-                      {profile.github ? <a href={profile.github} target="_blank" rel="noreferrer" className="btn btn-dark btn-sm w-100">GitHub</a> : <button className="btn btn-outline-secondary btn-sm w-100" disabled>GitHub</button>}
-                    </div>
-                    <div className="col-6 col-sm-3">
-                      {profile.portfolio ? <a href={profile.portfolio} target="_blank" rel="noreferrer" className="btn btn-info btn-sm w-100 text-white">Portfolio</a> : <button className="btn btn-outline-secondary btn-sm w-100" disabled>Portfolio</button>}
-                    </div>
-                    <div className="col-6 col-sm-3">
-                      {profile.resumeUrl ? <a href={profile.resumeUrl} target="_blank" rel="noreferrer" className="btn btn-success btn-sm w-100">Resume</a> : <button className="btn btn-outline-secondary btn-sm w-100" disabled>Resume</button>}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="text-muted d-flex align-items-center justify-content-center h-100">Complete your <Link to="/settings" className="ms-1">profile</Link> to see your snapshot here.</div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div className="card mb-4">
         <div className="card-header bg-transparent border-0 pt-4 pb-0 d-flex justify-content-between align-items-center"><h5 className="mb-0">Today's Activity</h5><Link to="/daily-activity" className="small text-decoration-none">Go to Daily Activity</Link></div>
         <div className="card-body"><div className="row g-4">
@@ -107,6 +66,39 @@ export default function Dashboard() {
           <div className="col-md-6"><h6 className="fw-semibold text-muted mb-3 d-flex align-items-center gap-2"><FileText size={16}/> Today's Log</h6>{!todaysNote || (!todaysNote.accomplished && !todaysNote.tomorrow) ? <div className="text-muted small">No log written for today yet. <Link to="/daily-activity">Write one now</Link>.</div> : (<div className="bg-light p-3 rounded">{todaysNote.accomplished && <div className="mb-2"><strong className="small text-muted d-block">Accomplished:</strong> <span className="small">{todaysNote.accomplished}</span></div>}{todaysNote.tomorrow && <div><strong className="small text-muted d-block">Tomorrow:</strong> <span className="small">{todaysNote.tomorrow}</span></div>}</div>)}</div>
         </div></div>
       </div>
+
+      <div className="row g-4 mb-4">
+        <div className="col-md-6"><div className="card h-100"><div className="card-header bg-transparent border-0 pt-4 pb-0 d-flex justify-content-between align-items-center"><h5 className="mb-0">Recent Networking</h5><Link to="/people" className="small text-decoration-none">View All</Link></div><div className="card-body">{recentContacts.length === 0 ? <div className="text-muted small">No contacts yet.</div> : (<div className="d-flex flex-column gap-3">{recentContacts.map(c => (<div key={c.id} className="d-flex justify-content-between align-items-center border-bottom pb-2"><div><div className="fw-semibold">{c.fullName}</div><div className="text-muted small">{c.company} • {c.contactType}</div></div><span className={`badge ${c.responseStatus === 'Replied' ? 'bg-success' : c.responseStatus === 'No Response' ? 'bg-danger' : 'bg-secondary'}`}>{c.responseStatus}</span></div>))}</div>)}</div></div></div>
+        <div className="col-md-6">
+          <div className="card h-100">
+            <div className="card-header bg-transparent border-0 pt-4 pb-0 d-flex justify-content-between align-items-center"><h5 className="mb-0">Profile</h5><Link to="/settings" className="small text-decoration-none">Edit</Link></div>
+            <div className="card-body">
+              {profile.name ? (
+                <>
+                  <div className="d-flex align-items-center gap-3 mb-3">
+                    <div className="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm overflow-hidden flex-shrink-0" style={{ width: 72, height: 72, fontSize: 24, fontWeight: 600 }}>
+                      {profile.profilePic ? <img src={profile.profilePic} alt="Profile" className="w-100 h-100 object-fit-cover" /> : initials}
+                    </div>
+                    <div className="text-break">
+                      <div className="fw-bold fs-5">{profile.name}</div>
+                      {profile.email && <div className="small text-muted d-flex align-items-center gap-2"><Mail size={14} />{profile.email}</div>}
+                      {profile.phone && <div className="small text-muted d-flex align-items-center gap-2"><Phone size={14} />{profile.phone}</div>}
+                    </div>
+                  </div>
+                  <div className="d-flex gap-2">
+                    {profile.linkedin ? <a href={profile.linkedin} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm flex-fill">LinkedIn</a> : <button className="btn btn-outline-secondary btn-sm flex-fill" disabled>LinkedIn</button>}
+                    {profile.github ? <a href={profile.github} target="_blank" rel="noreferrer" className="btn btn-dark btn-sm flex-fill">GitHub</a> : <button className="btn btn-outline-secondary btn-sm flex-fill" disabled>GitHub</button>}
+                  </div>
+                </>
+              ) : (
+                <div className="text-muted">Complete your <Link to="/settings">profile</Link> to see it here.</div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <CareerSnapshot careerRoles={careerRoles || []} />
     </div>
   );
 }

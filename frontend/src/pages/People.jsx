@@ -40,6 +40,12 @@ export default function People() {
     }
   };
 
+  const handleEditFromDetails = (contact) => {
+    setViewingContactId(null);
+    setEditingContact(contact);
+    setIsFormOpen(true);
+  };
+
   return (
     <div className="page-container">
       <div className="page-header">
@@ -85,8 +91,8 @@ export default function People() {
         ) : filtered.length === 0 ? (
           <EmptyState 
             title="No results found" 
-            message="Try adjusting your search or filters."
-            actionLabel="Clear Filters"
+            message="Try adjusting your search or filters." 
+            actionLabel="Clear Filters" 
             onAction={() => { setSearch(''); setTypeFilter('All'); setStatusFilter('All'); }}
           />
         ) : (
@@ -104,7 +110,7 @@ export default function People() {
       </Modal>
 
       <Modal isOpen={!!viewingContactId} onClose={() => setViewingContactId(null)} title="Contact Details" size="lg">
-        <ContactDetails contactId={viewingContactId} applications={applications} />
+        <ContactDetails contactId={viewingContactId} applications={applications} onEdit={handleEditFromDetails} />
       </Modal>
 
       <ConfirmDialog 

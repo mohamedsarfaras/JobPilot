@@ -1,5 +1,6 @@
 import { Edit2, Trash2, Eye, ExternalLink, Mail } from 'lucide-react';
 import { formatDate } from '../../utils/dates';
+import { STATUS_BADGE_CLASS } from '../../data/constants';
 
 export default function ContactTable({ contacts, onEdit, onDelete, onView }) {
   return (
@@ -38,7 +39,7 @@ export default function ContactTable({ contacts, onEdit, onDelete, onView }) {
               <td className="d-none d-md-table-cell text-muted">{formatDate(c.firstContacted)}</td>
               <td className="d-none d-sm-table-cell text-muted">{c.contactType}</td>
               <td>
-                <span className={`badge ${c.responseStatus === 'Replied' ? 'bg-success' : c.responseStatus === 'No Response' ? 'bg-danger' : 'bg-secondary'}`} style={{ fontWeight: 500 }}>
+                <span className={`badge ${STATUS_BADGE_CLASS[c.responseStatus] || 'bg-secondary'}`} style={{ fontWeight: 500 }}>
                   {c.responseStatus}
                 </span>
               </td>
