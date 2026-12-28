@@ -1,15 +1,19 @@
-import { Menu, Bell, Plus, Briefcase, Users, CalendarPlus } from 'lucide-react';
+import { Menu, Bell, Plus, Briefcase, Users, CalendarPlus, LogOut } from 'lucide-react';
 import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Modal from '../ui/Modal';
 
 export default function Topbar({ onMenuClick }) {
   const { profile, notifications, markAllRead, clearAllNotifications, unreadCount } = useData();
+  const { logout } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
   const [showQuickAdd, setShowQuickAdd] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
 
-  // Real-time clock
   const [time, setTime] = useState(new Date());
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000);
@@ -19,6 +23,12 @@ export default function Topbar({ onMenuClick }) {
   const initials = profile.name ? profile.name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase() : 'U';
   const formattedTime = time.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const formattedDate = time.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  const handleLogout = async () => {
+    await logout();
+    toast.success('Logged out');
+    navigate('/login', { replace: true });
+  };
 
   return (
     <header className="jp-topbar">
@@ -63,6 +73,10 @@ export default function Topbar({ onMenuClick }) {
         <Link to="/settings" className="jp-avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center text-decoration-none overflow-hidden" style={{ width: 36, height: 36, fontWeight: 600, fontSize: 14 }}>
           {profile.profilePic ? <img src={profile.profilePic} alt="User" className="w-100 h-100 object-fit-cover" /> : initials}
         </Link>
+
+        <button className="btn btn-outline-secondary btn-sm" onClick={handleLogout} title="Log out">
+          <LogOut size={16} />
+        </button>
       </div>
 
       <Modal isOpen={showNotifications} onClose={() => setShowNotifications(false)} title="Notifications">

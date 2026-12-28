@@ -1,18 +1,29 @@
-import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Briefcase, Users, CalendarCheck, Settings, X } from 'lucide-react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { LayoutDashboard, Briefcase, Users, CalendarCheck, Settings, X, LogOut } from 'lucide-react';
 import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 
 const navItems = [
   { to: '/',               label: 'Dashboard',       icon: LayoutDashboard, end: true },
   { to: '/applications',   label: 'Applications',    icon: Briefcase },
   { to: '/people',         label: 'People & Networking', icon: Users },
   { to: '/daily-activity', label: 'Daily Activity',  icon: CalendarCheck },
-  { to: '/settings',       label: 'Settings',        icon: Settings },
 ];
 
 export default function Sidebar({ onNavigate }) {
   const { profile } = useData();
+  const { logout } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+
   const initials = profile.name ? profile.name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase() : 'U';
+
+  const handleLogout = async () => {
+    await logout();
+    toast.success('Logged out');
+    navigate('/login', { replace: true });
+  };
 
   return (
     <aside className="jp-sidebar">
@@ -31,16 +42,26 @@ export default function Sidebar({ onNavigate }) {
             <Icon size={18} /><span>{label}</span>
           </NavLink>
         ))}
+        {/* Spacer pushes Settings + user block to the bottom */}
+        <div className="flex-grow-1" />
+        <NavLink to="/settings"
+          className={({ isActive }) => `jp-nav-item${isActive ? ' active' : ''}`}
+          onClick={onNavigate}>
+          <Settings size={18} /><span>Settings</span>
+        </NavLink>
       </nav>
       <div className="jp-sidebar-footer">
         <div className="jp-user">
           <div className="jp-user-avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center overflow-hidden" style={{ width: 36, height: 36, fontSize: 13, fontWeight: 600 }}>
              {profile.profilePic ? <img src={profile.profilePic} alt="User" className="w-100 h-100 object-fit-cover" /> : initials}
           </div>
-          <div className="jp-user-info">
-            <div className="jp-user-name">{profile.name || 'My Account'}</div>
+          <div className="jp-user-info flex-grow-1" style={{ minWidth: 0 }}>
+            <div className="jp-user-name text-truncate">{profile.name || 'My Account'}</div>
             <div className="jp-user-sub">Personal workspace</div>
           </div>
+          <button className="jp-logout-btn" onClick={handleLogout} title="Log out" aria-label="Log out">
+            <LogOut size={16} />
+          </button>
         </div>
       </div>
       <style>{`
@@ -65,6 +86,10 @@ export default function Sidebar({ onNavigate }) {
         .jp-user-avatar { flex-shrink: 0; }
         .jp-user-name { font-size: 13.5px; font-weight: 600; color: var(--jp-text); line-height: 1.2; }
         .jp-user-sub { font-size: 12px; color: var(--jp-text-muted); }
+        .jp-logout-btn { background: none; border: 1px solid var(--jp-border); border-radius: var(--jp-radius-sm);
+          padding: 0.35rem 0.5rem; color: var(--jp-text-muted); cursor: pointer; display: inline-flex; align-items: center; }
+        .jp-logout-btn:hover { color: #dc2626; border-color: #fca5a5; background: #fef2f2; }
+        [data-bs-theme="dark"] .jp-logout-btn:hover { background: #7f1d1d; border-color: #991b1b; color: #fecaca; }
         @media (max-width: 991.98px) {
           .jp-sidebar { transform: translateX(-100%); transition: transform 0.25s ease; box-shadow: var(--jp-shadow-md); }
           .jp-sidebar.open { transform: translateX(0); }

@@ -1,69 +1,37 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { loadAll, saveAll, clearAll } from '../utils/storage';
-import { generateId } from '../utils/ids';
-import { todayISO, addDays, toISODate } from '../utils/dates';
 import { useToast } from './ToastContext';
-import { TERMINAL_APP_STATUSES, RESPONSE_STATUSES } from '../data/constants';
-import { defaultCareerRoles } from '../data/defaults';
+import { api } from '../api/client';
+import { generateId } from '../utils/ids';
 
 const DataContext = createContext(null);
-function nowISO() { return new Date().toISOString(); }
 
-const CONTACT_TERMINAL = ['No Response'];
-
-const normalizeContactStatus = (s) => {
-  if (RESPONSE_STATUSES.includes(s)) return s;
-  if (s === 'Replied') return 'In Conversation';
-  if (s === 'Seen') return 'Message Sent';
-  return 'Not Contacted';
-};
-
-const calcFollowUp = (status, baseDate) => {
-  if (TERMINAL_APP_STATUSES.includes(status)) return '';
-  if (status === 'Follow-up') return todayISO();
-  const base = baseDate ? toISODate(baseDate) : todayISO();
-  return addDays(base, 5);
-};
-
-const calcContactFollowUp = (status, baseDate) => {
-  if (status === 'No Response') return '';
-  if (status === 'Follow-up') return todayISO();
-  if (status === 'Not Contacted') return '';
-  const base = baseDate ? toISODate(baseDate) : todayISO();
-  return addDays(base, 3);
-};
-
-const daysSinceEnteredFollowUp = (app) => {
-  const history = app.statusHistory || [];
-  for (let i = history.length - 1; i >= 0; i--) {
-    if (history[i].to === 'Follow-up') {
-      const entered = new Date(history[i].at);
-      if (isNaN(entered.getTime())) return null;
-      const today = new Date(todayISO());
-      return Math.floor((today - new Date(entered.toISOString().split('T')[0])) / 86400000);
-    }
-  }
-  return null;
-};
-
-const daysSinceContactFollowUp = (c) => {
-  if (!c.followUpStartedAt) return null;
-  const entered = new Date(c.followUpStartedAt);
-  if (isNaN(entered.getTime())) return null;
-  const today = new Date(todayISO());
-  return Math.floor((today - new Date(entered.toISOString().split('T')[0])) / 86400000);
+const EMPTY_STATE = {
+  applications: [],
+  contacts: [],
+  tasks: [],
+  dailyNotes: [],
+  careerRoles: [],
+  profile: {},
+  preferences: { theme: 'light', recommendApps: 10, recommendContacts: 5, showRecommendations: true, showMotivationalPics: true },
+  categories: { sources: [], contactTypes: [], taskCategories: [] },
 };
 
 export function DataProvider({ children }) {
-  const [state, setState] = useState(() => loadAll());
+  const [state, setState] = useState(EMPTY_STATE);
+  const [dataLoading, setDataLoading] = useState(true);
   const [notifications, setNotifications] = useState([]);
   const toast = useToast();
 
+  // Link toasts -> notifications
   useEffect(() => {
     if (toast._setNotify) {
       toast._setNotify((message, type) => {
         setNotifications(prev => [{
-          id: generateId('notif'), message, type, read: false, createdAt: nowISO()
+          id: generateId('notif'),
+          message,
+          type,
+          read: false,
+          createdAt: new Date().toISOString(),
         }, ...prev]);
       });
     }
@@ -73,252 +41,319 @@ export function DataProvider({ children }) {
   const clearAllNotifications = useCallback(() => { setNotifications([]); }, []);
   const unreadCount = notifications.filter(n => !n.read).length;
 
-  // --- STREAK ---
+  // ---------- Bootstrap ----------
+  const refreshAll = useCallback(async () => {
+    const data = await api.get('/api/bootstrap');
+    setState(prev => ({
+      ...prev,
+      applications: data.applications || [],
+      contacts: data.contacts || [],
+      tasks: data.tasks || [],
+      dailyNotes: data.dailyNotes || [],
+      careerRoles: data.careerRoles || [],
+      profile: data.profile || {},
+      preferences: data.preferences || EMPTY_STATE.preferences,
+      categories: data.categories || EMPTY_STATE.categories,
+    }));
+    return data;
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const data = await api.get('/api/bootstrap');
+        if (!mounted) return;
+        setState(prev => ({
+          ...prev,
+          applications: data.applications || [],
+          contacts: data.contacts || [],
+          tasks: data.tasks || [],
+          dailyNotes: data.dailyNotes || [],
+          careerRoles: data.careerRoles || [],
+          profile: data.profile || {},
+          preferences: data.preferences || EMPTY_STATE.preferences,
+          categories: data.categories || EMPTY_STATE.categories,
+        }));
+      } catch (e) {
+        toast.error(e.message || 'Failed to load data');
+      } finally {
+        if (mounted) setDataLoading(false);
+      }
+    })();
+    return () => { mounted = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---------- Streak (client-side from fetched data) ----------
   const [streak, setStreak] = useState(0);
   useEffect(() => {
-    const today = todayISO();
     const dates = new Set();
-    state.applications.forEach(a => dates.add(a.createdAt?.split('T')[0]));
-    state.contacts.forEach(c => { if(c.conversationHistory) c.conversationHistory.forEach(h => dates.add(h.at?.split('T')[0])) });
-    state.tasks.forEach(t => dates.add(t.createdAt?.split('T')[0]));
-    state.dailyNotes.forEach(n => dates.add(n.date));
-
+    state.applications.forEach(a => { if (a.createdAt) dates.add(String(a.createdAt).split('T')[0]); });
+    state.contacts.forEach(c => { (c.conversationHistory || []).forEach(h => { if (h.at) dates.add(String(h.at).split('T')[0]); }); });
+    state.tasks.forEach(t => { if (t.createdAt) dates.add(String(t.createdAt).split('T')[0]); });
+    state.dailyNotes.forEach(n => { if (n.date) dates.add(String(n.date).split('T')[0]); });
+    const pad = (n) => String(n).padStart(2, '0');
+    const dstr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     let count = 0;
-    let checkDate = new Date(today);
+    let check = new Date();
     while (true) {
-      const dateStr = checkDate.toISOString().split('T')[0];
-      if (dates.has(dateStr)) { count++; checkDate.setDate(checkDate.getDate() - 1); } else break;
+      if (dates.has(dstr(check))) { count++; check.setDate(check.getDate() - 1); } else break;
     }
     setStreak(count);
   }, [state.applications, state.contacts, state.tasks, state.dailyNotes]);
 
-  // --- AUTO-ENGINE ---
-  useEffect(() => {
-    setState(prev => {
-      let changed = false;
-      const today = todayISO();
-
-      const updatedApps = prev.applications.map(app => {
-        if (TERMINAL_APP_STATUSES.includes(app.status)) return app;
-        if (app.status === 'Follow-up') {
-          const days = daysSinceEnteredFollowUp(app);
-          if (days !== null && days >= 3) {
-            changed = true;
-            return { ...app, status: 'No Response', followUpDate: '', statusHistory: [...(app.statusHistory || []), { from: 'Follow-up', to: 'No Response', at: nowISO(), note: 'Auto-updated' }] };
-          }
-          return app;
-        }
-        if (app.followUpDate && app.followUpDate <= today) {
-          changed = true;
-          return { ...app, status: 'Follow-up', followUpDate: today, statusHistory: [...(app.statusHistory || []), { from: app.status, to: 'Follow-up', at: nowISO(), note: 'Auto-updated' }] };
-        }
-        return app;
-      });
-
-      const updatedContacts = prev.contacts.map(c => {
-        let contact = c;
-        const normalized = normalizeContactStatus(c.responseStatus);
-        if (normalized !== c.responseStatus) {
-          contact = { ...c, responseStatus: normalized };
-          changed = true;
-        }
-        if (CONTACT_TERMINAL.includes(contact.responseStatus)) return contact;
-        if (contact.responseStatus === 'Follow-up') {
-          const days = daysSinceContactFollowUp(contact);
-          if (days !== null && days >= 3) {
-            changed = true;
-            return { ...contact, responseStatus: 'No Response', nextFollowUp: '', followUpStartedAt: null, updatedAt: nowISO() };
-          }
-          return contact;
-        }
-        if (contact.responseStatus === 'Not Contacted') return contact;
-        if (contact.nextFollowUp && contact.nextFollowUp <= today) {
-          changed = true;
-          return { ...contact, responseStatus: 'Follow-up', nextFollowUp: today, followUpStartedAt: nowISO(), updatedAt: nowISO() };
-        }
-        return contact;
-      });
-
-      return changed ? { ...prev, applications: updatedApps, contacts: updatedContacts } : prev;
-    });
-  }, []);
-
-  useEffect(() => { saveAll(state); }, [state]);
-
-  // --- APPS CRUD ---
-  const addApplication = useCallback((data) => {
-    const app = { ...data, id: generateId('app'), followUpDate: calcFollowUp(data.status, data.appliedDate || todayISO()), statusHistory: [{ from: null, to: data.status || 'Applied', at: nowISO() }], createdAt: nowISO(), updatedAt: nowISO() };
-    setState(s => ({ ...s, applications: [app, ...s.applications] }));
-    return app;
-  }, []);
-  const updateApplication = useCallback((id, updates) => {
-    setState(s => ({ ...s, applications: s.applications.map(a => {
-      if (a.id !== id) return a;
-      const statusChanged = updates.status && updates.status !== a.status;
-      const nextHistory = statusChanged ? [...(a.statusHistory || []), { from: a.status, to: updates.status, at: nowISO() }] : (a.statusHistory || []);
-      let nextFollowUp = a.followUpDate;
-      if (statusChanged) nextFollowUp = calcFollowUp(updates.status, todayISO());
-      return { ...a, ...updates, followUpDate: nextFollowUp, statusHistory: nextHistory, updatedAt: nowISO() };
-    }) }));
-  }, []);
-  const deleteApplication = useCallback((id) => { setState(s => ({ ...s, applications: s.applications.filter(a => a.id !== id) })); }, []);
-
-  // --- CONTACTS CRUD ---
-  const addContact = useCallback((data) => {
-    const status = normalizeContactStatus(data.responseStatus);
-    const base = data.firstContacted || todayISO();
-    const nextFollowUp = calcContactFollowUp(status, base);
-    const followUpStartedAt = status === 'Follow-up' ? nowISO() : null;
-    const newContact = { ...data, responseStatus: status, id: generateId('cnt'), nextFollowUp, followUpStartedAt, createdAt: nowISO(), updatedAt: nowISO() };
-    setState(s => ({ ...s, contacts: [newContact, ...s.contacts] }));
-    return newContact;
-  }, []);
-  const updateContact = useCallback((id, updates) => {
-    setState(s => ({ ...s, contacts: s.contacts.map(c => {
-      if (c.id !== id) return c;
-      let next = { ...c, ...updates };
-      const statusChanged = updates.responseStatus && updates.responseStatus !== c.responseStatus;
-      const historyChanged = updates.conversationHistory && (updates.conversationHistory.length !== (c.conversationHistory || []).length);
-
-      if (historyChanged) {
-        next.responseStatus = 'In Conversation';
-        next.nextFollowUp = calcContactFollowUp('In Conversation', todayISO());
-        next.followUpStartedAt = null;
-      } else if (statusChanged) {
-        next.responseStatus = normalizeContactStatus(updates.responseStatus);
-        next.nextFollowUp = calcContactFollowUp(next.responseStatus, todayISO());
-        next.followUpStartedAt = next.responseStatus === 'Follow-up' ? nowISO() : null;
-      }
-      next.updatedAt = nowISO();
-      return next;
-    }) }));
-  }, []);
-  const deleteContact = useCallback((id) => { setState(s => ({ ...s, contacts: s.contacts.filter(c => c.id !== id) })); }, []);
-
-  // --- TASKS ---
-  const addTask = useCallback((data) => {
-    const t = { ...data, id: generateId('task'), createdAt: nowISO(), updatedAt: nowISO() };
-    setState(s => ({ ...s, tasks: [t, ...s.tasks] }));
-    return t;
-  }, []);
-  const updateTask = useCallback((id, updates) => {
-    setState(s => ({ ...s, tasks: s.tasks.map(t => t.id === id ? { ...t, ...updates, updatedAt: nowISO() } : t) }));
-  }, []);
-  const deleteTask = useCallback((id) => { setState(s => ({ ...s, tasks: s.tasks.filter(t => t.id !== id) })); }, []);
-  const toggleTask = useCallback((id) => { setState(s => ({ ...s, tasks: s.tasks.map(t => t.id === id ? { ...t, completed: !t.completed, completedAt: !t.completed ? nowISO() : null, updatedAt: nowISO() } : t) })); }, []);
-  const rescheduleTask = useCallback((id, newDate) => {
-    const today = todayISO();
-    const target = newDate || today;
-    if (target < today) return;
-    setState(s => ({ ...s, tasks: s.tasks.map(t => t.id === id ? { ...t, date: target, updatedAt: nowISO() } : t) }));
-  }, []);
-
-  const saveDailyNote = useCallback((dateISO, data) => {
-    setState(s => {
-      const existing = s.dailyNotes.find(n => n.date === dateISO);
-      if (existing) return { ...s, dailyNotes: s.dailyNotes.map(n => n.date === dateISO ? { ...n, ...data, updatedAt: nowISO() } : n) };
-      return { ...s, dailyNotes: [{ id: generateId('note'), date: dateISO, ...data, createdAt: nowISO(), updatedAt: nowISO() }, ...s.dailyNotes] };
-    });
-  }, []);
-  const deleteDailyNote = useCallback((id) => { setState(s => ({ ...s, dailyNotes: s.dailyNotes.filter(n => n.id !== id) })); }, []);
-
-  const updateProfile = useCallback((updates) => { setState(s => ({ ...s, profile: { ...s.profile, ...updates } })); }, []);
-  const updatePreferences = useCallback((updates) => { setState(s => ({ ...s, preferences: { ...s.preferences, ...updates } })); }, []);
-  const updateCategories = useCallback((newCats, changedItems) => {
-    setState(s => {
-      const { sources, contactTypes, taskCategories } = newCats;
-      let newApps = s.applications, newContacts = s.contacts, newTasks = s.tasks;
-      if (changedItems?.sources) newApps = s.applications.map(a => changedItems.sources[a.source] ? { ...a, source: changedItems.sources[a.source] } : a);
-      if (changedItems?.contactTypes) newContacts = s.contacts.map(c => changedItems.contactTypes[c.contactType] ? { ...c, contactType: changedItems.contactTypes[c.contactType] } : c);
-      if (changedItems?.taskCategories) newTasks = s.tasks.map(t => changedItems.taskCategories[t.category] ? { ...t, category: changedItems.taskCategories[t.category] } : t);
-      return { ...s, categories: { sources, contactTypes, taskCategories }, applications: newApps, contacts: newContacts, tasks: newTasks };
-    });
-    toast.success('Categories updated');
+  // ---------- APPLICATIONS ----------
+  const addApplication = useCallback(async (data) => {
+    try {
+      const created = await api.post('/api/applications', data);
+      setState(s => ({ ...s, applications: [created, ...s.applications] }));
+      return created;
+    } catch (e) { toast.error(e.message || 'Add application failed'); throw e; }
   }, [toast]);
 
-  const moveCategoryItems = useCallback((type, targetCategory, itemIds) => {
-    setState(s => {
-      let newApps = s.applications, newContacts = s.contacts, newTasks = s.tasks;
-      if (type === 'sources') newApps = s.applications.map(a => itemIds.includes(a.id) ? { ...a, source: targetCategory } : a);
-      if (type === 'contactTypes') newContacts = s.contacts.map(c => itemIds.includes(c.id) ? { ...c, contactType: targetCategory } : c);
-      if (type === 'taskCategories') newTasks = s.tasks.map(t => itemIds.includes(t.id) ? { ...t, category: targetCategory } : t);
-      return { ...s, applications: newApps, contacts: newContacts, tasks: newTasks };
-    });
-    toast.success('Items moved');
+  const updateApplication = useCallback(async (id, updates) => {
+    try {
+      const updated = await api.patch(`/api/applications/${id}`, updates);
+      setState(s => ({ ...s, applications: s.applications.map(a => a.id === id ? updated : a) }));
+      return updated;
+    } catch (e) { toast.error(e.message || 'Update application failed'); throw e; }
   }, [toast]);
 
-  // --- CAREER ROLES ---
-  const addCareerRole = useCallback((data) => {
-    const role = { ...data, id: generateId('role'), isPrimary: false, createdAt: nowISO(), updatedAt: nowISO() };
-    setState(s => {
-      const existing = s.careerRoles || [];
-      const makePrimary = role.isPrimary || existing.length === 0;
-      const nextRoles = [...existing.map(r => ({ ...r, isPrimary: makePrimary ? false : r.isPrimary })), { ...role, isPrimary: makePrimary }];
-      return { ...s, careerRoles: nextRoles };
-    });
-    return role;
-  }, []);
-  const updateCareerRole = useCallback((id, updates) => {
-    setState(s => {
-      const existing = s.careerRoles || [];
-      const nextRoles = existing.map(r => {
-        if (r.id !== id) return r;
-        let next = { ...r, ...updates, updatedAt: nowISO() };
-        return next;
-      });
-      // If this role is set primary, unset others
-      const wasPrimaryNow = updates.isPrimary === true;
-      const finalRoles = wasPrimaryNow ? nextRoles.map(r => r.id === id ? r : { ...r, isPrimary: false }) : nextRoles;
-      return { ...s, careerRoles: finalRoles };
-    });
-  }, []);
-  const deleteCareerRole = useCallback((id) => {
-    setState(s => {
-      const existing = s.careerRoles || [];
-      const remaining = existing.filter(r => r.id !== id);
-      const hadPrimary = existing.find(r => r.id === id)?.isPrimary;
-      const finalRoles = (hadPrimary && remaining.length > 0) ? remaining.map((r, i) => ({ ...r, isPrimary: i === 0 })) : remaining;
-      return { ...s, careerRoles: finalRoles };
-    });
-  }, []);
-  const setPrimaryCareerRole = useCallback((id) => {
-    setState(s => ({ ...s, careerRoles: (s.careerRoles || []).map(r => ({ ...r, isPrimary: r.id === id })) }));
-  }, []);
+  const deleteApplication = useCallback(async (id) => {
+    try {
+      await api.del(`/api/applications/${id}`);
+      setState(s => ({ ...s, applications: s.applications.filter(a => a.id !== id) }));
+    } catch (e) { toast.error(e.message || 'Delete application failed'); throw e; }
+  }, [toast]);
 
-  const clearAllData = useCallback(() => { clearAll(); setState(loadAll()); toast.success('All data cleared'); }, [toast]);
-  const replaceAll = useCallback((incoming) => {
-    const base = loadAll();
-    const next = {
-      ...base,
-      ...incoming,
-      careerRoles: Array.isArray(incoming.careerRoles) ? incoming.careerRoles : defaultCareerRoles,
-    };
-    // Ensure at most one primary; if none and roles exist, promote first
-    if (next.careerRoles.length > 0) {
-      const primaryCount = next.careerRoles.filter(r => r.isPrimary).length;
-      if (primaryCount === 0) next.careerRoles = next.careerRoles.map((r, i) => ({ ...r, isPrimary: i === 0 }));
-      else if (primaryCount > 1) {
-        let kept = false;
-        next.careerRoles = next.careerRoles.map(r => {
-          if (r.isPrimary && !kept) { kept = true; return r; }
-          return { ...r, isPrimary: false };
-        });
+  // ---------- CONTACTS ----------
+  const addContact = useCallback(async (data) => {
+    try {
+      const created = await api.post('/api/contacts', data);
+      setState(s => ({ ...s, contacts: [created, ...s.contacts] }));
+      return created;
+    } catch (e) { toast.error(e.message || 'Add contact failed'); throw e; }
+  }, [toast]);
+
+  const updateContact = useCallback(async (id, updates) => {
+    try {
+      const updated = await api.patch(`/api/contacts/${id}`, updates);
+      setState(s => ({ ...s, contacts: s.contacts.map(c => c.id === id ? updated : c) }));
+      return updated;
+    } catch (e) { toast.error(e.message || 'Update contact failed'); throw e; }
+  }, [toast]);
+
+  const deleteContact = useCallback(async (id) => {
+    try {
+      await api.del(`/api/contacts/${id}`);
+      setState(s => ({ ...s, contacts: s.contacts.filter(c => c.id !== id) }));
+    } catch (e) { toast.error(e.message || 'Delete contact failed'); throw e; }
+  }, [toast]);
+
+  // ---------- TASKS ----------
+  const addTask = useCallback(async (data) => {
+    try {
+      const created = await api.post('/api/tasks', data);
+      setState(s => ({ ...s, tasks: [created, ...s.tasks] }));
+      return created;
+    } catch (e) { toast.error(e.message || 'Add task failed'); throw e; }
+  }, [toast]);
+
+  const updateTask = useCallback(async (id, updates) => {
+    try {
+      const updated = await api.patch(`/api/tasks/${id}`, updates);
+      setState(s => ({ ...s, tasks: s.tasks.map(t => t.id === id ? updated : t) }));
+      return updated;
+    } catch (e) { toast.error(e.message || 'Update task failed'); throw e; }
+  }, [toast]);
+
+  const deleteTask = useCallback(async (id) => {
+    try {
+      await api.del(`/api/tasks/${id}`);
+      setState(s => ({ ...s, tasks: s.tasks.filter(t => t.id !== id) }));
+    } catch (e) { toast.error(e.message || 'Delete task failed'); throw e; }
+  }, [toast]);
+
+  const toggleTask = useCallback(async (id) => {
+    const cur = state.tasks.find(t => t.id === id);
+    if (!cur) return;
+    const nextCompleted = !cur.completed;
+    try {
+      const updated = await api.patch(`/api/tasks/${id}`, { completed: nextCompleted });
+      setState(s => ({ ...s, tasks: s.tasks.map(t => t.id === id ? updated : t) }));
+    } catch (e) { toast.error(e.message || 'Update task failed'); }
+  }, [state.tasks, toast]);
+
+  const rescheduleTask = useCallback(async (id, newDate) => {
+    try {
+      const updated = await api.patch(`/api/tasks/${id}`, { date: newDate });
+      setState(s => ({ ...s, tasks: s.tasks.map(t => t.id === id ? updated : t) }));
+    } catch (e) { toast.error(e.message || 'Reschedule failed'); }
+  }, [toast]);
+
+  // ---------- DAILY NOTES ----------
+  const saveDailyNote = useCallback(async (dateISO, data) => {
+    try {
+      const saved = await api.put(`/api/daily-notes/${dateISO}`, data);
+      setState(s => {
+        const exists = s.dailyNotes.find(n => n.date === saved.date);
+        if (exists) return { ...s, dailyNotes: s.dailyNotes.map(n => n.date === saved.date ? saved : n) };
+        return { ...s, dailyNotes: [saved, ...s.dailyNotes] };
+      });
+      return saved;
+    } catch (e) { toast.error(e.message || 'Save note failed'); throw e; }
+  }, [toast]);
+
+  const deleteDailyNote = useCallback(async (id) => {
+    try {
+      await api.del(`/api/daily-notes/${id}`);
+      setState(s => ({ ...s, dailyNotes: s.dailyNotes.filter(n => n.id !== id) }));
+    } catch (e) { toast.error(e.message || 'Delete note failed'); }
+  }, [toast]);
+
+  // ---------- PROFILE / PREFERENCES ----------
+  const updateProfile = useCallback(async (updates) => {
+    try {
+      const saved = await api.patch('/api/profile', updates);
+      setState(s => ({ ...s, profile: saved }));
+      return saved;
+    } catch (e) { toast.error(e.message || 'Save profile failed'); throw e; }
+  }, [toast]);
+
+  const updatePreferences = useCallback(async (updates) => {
+    try {
+      const saved = await api.patch('/api/preferences', updates);
+      setState(s => ({ ...s, preferences: saved }));
+      return saved;
+    } catch (e) { toast.error(e.message || 'Save preferences failed'); throw e; }
+  }, [toast]);
+
+  // ---------- CATEGORIES ----------
+  const addCategory = useCallback(async (kind, name) => {
+    try {
+      const cats = await api.post('/api/categories/add', { kind, name });
+      setState(s => ({ ...s, categories: cats }));
+      return cats;
+    } catch (e) { toast.error(e.message || 'Add category failed'); throw e; }
+  }, [toast]);
+
+  const renameCategory = useCallback(async (kind, oldName, newName) => {
+    try {
+      const cats = await api.post('/api/categories/rename', { kind, oldName, newName });
+      setState(s => ({ ...s, categories: cats }));
+      // Renames cascade on records — refetch affected collections to stay in sync
+      await refreshAll();
+      return cats;
+    } catch (e) { toast.error(e.message || 'Rename failed'); throw e; }
+  }, [toast, refreshAll]);
+
+  const deleteCategory = useCallback(async (kind, name) => {
+    try {
+      const cats = await api.post('/api/categories/delete', { kind, name });
+      setState(s => ({ ...s, categories: cats }));
+      await refreshAll();
+      return cats;
+    } catch (e) { toast.error(e.message || 'Delete category failed'); throw e; }
+  }, [toast, refreshAll]);
+
+  const moveCategoryItems = useCallback(async (kind, targetCategory, itemIds) => {
+    try {
+      const cats = await api.post('/api/categories/move', { kind, targetCategory, itemIds });
+      setState(s => ({ ...s, categories: cats }));
+      await refreshAll();
+      return cats;
+    } catch (e) { toast.error(e.message || 'Move failed'); throw e; }
+  }, [toast, refreshAll]);
+
+  // Back-compat shims for the old Settings.jsx signature; 5.7 will replace the Settings handlers.
+  const updateCategories = useCallback(async (newCats, changedItems) => {
+    try {
+      // changedItems maps kind -> { oldName: newName }
+      for (const kind of Object.keys(changedItems || {})) {
+        for (const [oldName, newName] of Object.entries(changedItems[kind] || {})) {
+          if (newName === 'Other') {
+            await api.post('/api/categories/delete', { kind, name: oldName });
+          } else if (newName && newName !== oldName) {
+            await api.post('/api/categories/rename', { kind, oldName, newName });
+          }
+        }
       }
-    }
-    setState(next);
-  }, []);
+      await refreshAll();
+      toast.success('Categories updated');
+    } catch (e) { toast.error(e.message || 'Update categories failed'); }
+  }, [refreshAll, toast]);
+
+  // ---------- CAREER ROLES ----------
+  const addCareerRole = useCallback(async (data) => {
+    try {
+      const created = await api.post('/api/career-roles', data);
+      // If new role is primary, backend unsets others — refetch roles
+      await refreshAll();
+      return created;
+    } catch (e) { toast.error(e.message || 'Add role failed'); throw e; }
+  }, [refreshAll, toast]);
+
+  const updateCareerRole = useCallback(async (id, updates) => {
+    try {
+      const updated = await api.patch(`/api/career-roles/${id}`, updates);
+      if (updates.isPrimary) await refreshAll();
+      else setState(s => ({ ...s, careerRoles: s.careerRoles.map(r => r.id === id ? updated : r) }));
+      return updated;
+    } catch (e) { toast.error(e.message || 'Update role failed'); throw e; }
+  }, [refreshAll, toast]);
+
+  const deleteCareerRole = useCallback(async (id) => {
+    try {
+      await api.del(`/api/career-roles/${id}`);
+      await refreshAll();
+    } catch (e) { toast.error(e.message || 'Delete role failed'); throw e; }
+  }, [refreshAll, toast]);
+
+  const setPrimaryCareerRole = useCallback(async (id) => {
+    try {
+      await api.patch(`/api/career-roles/${id}`, { isPrimary: true });
+      await refreshAll();
+    } catch (e) { toast.error(e.message || 'Set primary failed'); }
+  }, [refreshAll, toast]);
+
+  // ---------- CLEAR / IMPORT (called by 5.7 Settings) ----------
+  const clearAllData = useCallback(async () => {
+    try {
+      await api.post('/api/data/clear');
+      await refreshAll();
+      toast.success('All data cleared');
+    } catch (e) { toast.error(e.message || 'Clear failed'); throw e; }
+  }, [refreshAll, toast]);
+
+  const replaceAll = useCallback(async (incoming) => {
+    try {
+      await api.post('/api/import', incoming);
+      await refreshAll();
+      toast.success('Data restored');
+    } catch (e) { toast.error(e.message || 'Import failed'); throw e; }
+  }, [refreshAll, toast]);
 
   const value = {
-    ...state, streak, unreadCount,
+    ...state,
+    dataLoading,
+    streak,
+    unreadCount,
     notifications, markAllRead, clearAllNotifications,
+    refreshAll,
     addApplication, updateApplication, deleteApplication,
     addContact, updateContact, deleteContact,
     addTask, updateTask, deleteTask, toggleTask, rescheduleTask,
     saveDailyNote, deleteDailyNote,
-    updateProfile, updatePreferences, updateCategories, moveCategoryItems,
+    updateProfile, updatePreferences,
+    // categories
+    addCategory, renameCategory, deleteCategory, moveCategoryItems, updateCategories,
+    // career roles
     addCareerRole, updateCareerRole, deleteCareerRole, setPrimaryCareerRole,
+    // data
     clearAllData, replaceAll,
   };
+
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
 

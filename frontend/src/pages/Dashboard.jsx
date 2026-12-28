@@ -27,7 +27,7 @@ export default function Dashboard() {
   const COLORS = ['#2563eb', '#7c3aed', '#0891b2', '#d97706', '#059669', '#dc2626', '#64748b', '#475569'];
 
   const today = todayISO();
-  const todaysTasks = useMemo(() => tasks.filter(t => t.date === today && !t.completed), [tasks, today]);
+  const todaysTasks = useMemo(() => tasks.filter(t => !t.completed && String(t.date).split('T')[0] >= today).sort((a,b) => String(a.date).localeCompare(String(b.date))), [tasks, today]);
   const todaysNote = useMemo(() => dailyNotes.find(n => n.date === today), [dailyNotes, today]);
 
   const initials = profile.name ? profile.name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase() : 'U';
@@ -68,7 +68,7 @@ export default function Dashboard() {
       </div>
 
       <div className="row g-4 mb-4">
-        <div className="col-md-6"><div className="card h-100"><div className="card-header bg-transparent border-0 pt-4 pb-0 d-flex justify-content-between align-items-center"><h5 className="mb-0">Recent Networking</h5><Link to="/people" className="small text-decoration-none">View All</Link></div><div className="card-body">{recentContacts.length === 0 ? <div className="text-muted small">No contacts yet.</div> : (<div className="d-flex flex-column gap-3">{recentContacts.map(c => (<div key={c.id} className="d-flex justify-content-between align-items-center border-bottom pb-2"><div><div className="fw-semibold">{c.fullName}</div><div className="text-muted small">{c.company} • {c.contactType}</div></div><span className={`badge ${c.responseStatus === 'Replied' ? 'bg-success' : c.responseStatus === 'No Response' ? 'bg-danger' : 'bg-secondary'}`}>{c.responseStatus}</span></div>))}</div>)}</div></div></div>
+        <div className="col-md-6"><div className="card h-100"><div className="card-header bg-transparent border-0 pt-4 pb-0 d-flex justify-content-between align-items-center"><h5 className="mb-0">Recent Networking</h5><Link to="/people" className="small text-decoration-none">View All</Link></div><div className="card-body">{recentContacts.length === 0 ? <div className="text-muted small">No contacts yet.</div> : (<div className="d-flex flex-column gap-3">{recentContacts.map(c => (<div key={c.id} className="d-flex justify-content-between align-items-center border-bottom pb-2"><div><div className="fw-semibold">{c.fullName}</div><div className="text-muted small">{c.company} â€¢ {c.contactType}</div></div><span className={`badge ${c.responseStatus === 'Replied' ? 'bg-success' : c.responseStatus === 'No Response' ? 'bg-danger' : 'bg-secondary'}`}>{c.responseStatus}</span></div>))}</div>)}</div></div></div>
         <div className="col-md-6">
           <div className="card h-100">
             <div className="card-header bg-transparent border-0 pt-4 pb-0 d-flex justify-content-between align-items-center"><h5 className="mb-0">Profile</h5><Link to="/settings" className="small text-decoration-none">Edit</Link></div>
