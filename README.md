@@ -12,7 +12,7 @@ Track applications, manage recruiter conversations, plan your day, and never mis
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169e1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-5-7952b3?style=for-the-badge&logo=bootstrap&logoColor=white)
 
-**[🌐 Open the Live App](https://sarf-jobpilot.vercel.app/)** · **[📖 Short Docs](./documentation/JobPilot%20Documentation%20(Short).docx)** · **[📚 Full Technical Docs](./documentation/JobPilot%20Documentation%20(Long).docx)**
+**[🌐 Open the Live App](https://sarf-jobpilot.vercel.app/)** 
 
 </div>
 
