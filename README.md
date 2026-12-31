@@ -8,10 +8,11 @@ Track applications, manage recruiter conversations, plan your day, and never mis
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-sarf--jobpilot.vercel.app-2563eb?style=for-the-badge&logo=vercel&logoColor=white)](https://sarf-jobpilot.vercel.app/)
 ![React](https://img.shields.io/badge/React-19-61dafb?style=for-the-badge&logo=react&logoColor=black)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169e1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-5-7952b3?style=for-the-badge&logo=bootstrap&logoColor=white)
-![Storage](https://img.shields.io/badge/Data-100%25_Local-059669?style=for-the-badge)
 
-**[🌐 Open the Live App](https://sarf-jobpilot.vercel.app/)** · **[📖 Short Docs](./Documentation/JobPilot%20Documentation%20(Short).docx)** · **[📚 Full Technical Docs](./Documentation/JobPilot%20Documentation%20(Long).docx)**
+**[🌐 Open the Live App](https://sarf-jobpilot.vercel.app/)** · **[📖 Short Docs](./documentation/JobPilot%20Documentation%20(Short).docx)** · **[📚 Full Technical Docs](./documentation/JobPilot%20Documentation%20(Long).docx)**
 
 </div>
 
@@ -19,15 +20,16 @@ Track applications, manage recruiter conversations, plan your day, and never mis
 
 ## 📌 Overview
 
-**JobPilot** is a frontend-only job search tracker built with React. A job hunt means juggling dozens of applications, recruiters, deadlines and follow-ups, and JobPilot gives you one clean dashboard for all of it.
+**JobPilot** is a full-stack job search tracker built with **React**, **FastAPI**, and **PostgreSQL**. A job hunt means juggling dozens of applications, recruiters, deadlines and follow-ups, and JobPilot gives you one clean dashboard for all of it.
 
-There is **no backend, no account and no sign-up**. Everything is stored in your browser's `localStorage`, so the app is instant, works with zero setup, and your data stays on your device.
+You create an **account**, sign in, and your data is stored securely in the cloud — synced across devices, not tied to one browser. Passwords are hashed with bcrypt, sessions use HTTP-only JWT cookies, and every API call is scoped to your user ID.
 
 What makes it more than a spreadsheet:
 
 - ⏰ **Built-in follow-up engines** automatically move stale applications to *Follow-up* and then *No Response*, and flag contacts who haven't replied.
 - 📊 **History-aware analytics** count an interview even if the application was later rejected.
 - 🔥 **Daily streaks, tasks and logs** keep you consistent.
+- 🎯 **Multi-role career profiles** — maintain a separate resume, portfolio, skills and projects per role you target.
 - 📱 **Installable as a PWA** on desktop and mobile.
 
 ---
@@ -40,15 +42,25 @@ Built from personal experience, with the hope of making someone else's job searc
 
 ---
 
+## 🔐 Authentication
+
+- **Register / Login / Logout** with email + password
+- Passwords hashed with **bcrypt**
+- Sessions use **HTTP-only JWT cookies** (not readable from JavaScript)
+- **Per-user data isolation** — every API query is scoped by user ID
+- Same account works on multiple devices — data syncs via the cloud
+
+---
+
 ## ✨ Key Features
 
 ### 📊 Dashboard
 - At-a-glance cards: **Total Apps, Interviews, Offers, Rejections, Contacts**
 - Stats are calculated from each application's **status history**, not just its current status
 - **Application Pipeline** bar chart (Recharts)
-- Recent applications, recent networking activity, and a **Career Snapshot** with your profile links
+- Recent applications, recent networking activity, and a **Career Snapshot** with your role-specific links
 - 🔥 **Day Streak** badge for consecutive days of activity
-- Today's pending tasks and daily log preview
+- Today's pending tasks (including upcoming ones) and daily log preview
 
 ### 💼 Applications
 - Add, edit, view and delete applications with company, role, location, employment type, work mode, source, salary, recruiter, job URL and notes
@@ -63,6 +75,7 @@ Built from personal experience, with the hope of making someone else's job searc
 - Track response status and referral status
 - Link contacts to applications at the same company
 - ⚡ **Auto follow-ups**: a 3-day follow-up date is set automatically, and contacts who haven't replied are marked **No Response**
+- 5 response statuses: Not Contacted · Message Sent · In Conversation · Follow-up · No Response
 
 ### ✅ Daily Activity
 - Date-based task manager with priorities and categories
@@ -72,13 +85,13 @@ Built from personal experience, with the hope of making someone else's job searc
 - Optional motivational quote cards
 
 ### ⚙️ Settings
-- **Profile** with photo upload (stored locally)
+- **Profile** with photo upload (stored in the database)
+- **Career Roles** — maintain multiple role-specific profiles, each with a resume URL, portfolio URL, skills, projects (with descriptions) and an "about me". One role is marked as the **primary** role.
 - **Preferences**: light/dark theme, daily goals, feature toggles
 - **Category manager** for application sources, contact types and task categories. Renaming or deleting a category updates all existing records.
 - **Data & Export**:
   - 📦 JSON backup and restore
-  - 📄 CSV export of applications
-  - 🧠 **AI Career Brief**: a Markdown summary of your search that you can paste into ChatGPT or Claude for coaching
+  - 🧠 **AI Career Brief**: a detailed Markdown summary of your search (profile, roles, applications grouped by status, contacts, follow-ups due, tasks, streaks and recent logs) with a strong coaching prompt that you can paste into ChatGPT or Claude
 - 🗑️ Danger Zone to clear all data
 
 ### 🧭 Everywhere
@@ -92,14 +105,18 @@ Built from personal experience, with the hope of making someone else's job searc
 
 | Layer | Technology |
 |---|---|
-| **Framework** | React 19 (Create React App / `react-scripts` 5) |
+| **Frontend Framework** | React 19 (Create React App / `react-scripts` 5) |
 | **Routing** | React Router 7 |
-| **State** | React Context API (`DataContext`, `ToastContext`) |
+| **State** | React Context API (`AuthContext`, `DataContext`, `ToastContext`) |
 | **UI & Styling** | Bootstrap 5 + custom CSS variables |
 | **Charts** | Recharts |
 | **Icons** | Lucide React |
-| **Persistence** | Browser `localStorage` |
-| **Hosting** | Vercel |
+| **Backend Framework** | FastAPI (Python 3.12) |
+| **ORM & Validation** | SQLAlchemy 2.x + Pydantic v2 |
+| **Authentication** | JWT (`python-jose`) + `passlib[bcrypt]` + HTTP-only cookies |
+| **Database** | PostgreSQL (Neon) |
+| **Frontend Hosting** | Vercel |
+| **Backend Hosting** | Render |
 
 ---
 
@@ -108,85 +125,112 @@ Built from personal experience, with the hope of making someone else's job searc
 ```
 JobPilot/
 ├── documentation/            # Project Docs (Short & Long)
-├── public/
-│   ├── index.html            # HTML shell + PWA meta tags
-│   ├── site.webmanifest      # PWA manifest
-│   ├── vercel.json           # SPA rewrite rule for Vercel
-│   └── *.png / favicon.ico   # App icons
-└── src/
-    ├── App.js                # Providers + routes + theme loader
-    ├── index.js              # Entry point
-    ├── context/              # DataContext (state + engines), ToastContext
-    ├── pages/                # Dashboard, Applications, People, DailyActivity, Settings
-    ├── components/           # layout/, applications/, contacts/, tasks/, ui/
-    ├── data/                 # constants, defaults, quotes
-    ├── utils/                # storage, dates, ids, stats
-    └── styles/               # variables, global, overrides
+├── frontend/                 # React app (Create React App)
+│   ├── public/
+│   ├── src/
+│   │   ├── App.js            # Providers + routes
+│   │   ├── index.js          # Entry point
+│   │   ├── api/              # client.js (fetch wrapper)
+│   │   ├── context/          # AuthContext, DataContext, ToastContext
+│   │   ├── pages/            # Dashboard, Applications, People, DailyActivity, Settings, Login, Register
+│   │   ├── components/       # layout/, auth/, settings/, applications/, contacts/, tasks/, dashboard/, ui/
+│   │   ├── data/             # constants, defaults, quotes
+│   │   ├── utils/            # aiBrief, dates, ids, stats
+│   │   └── styles/           # variables, global, overrides
+│   ├── vercel.json           # SPA rewrite rule
+│   └── package.json
+├── backend/                  # FastAPI app
+│   ├── app/
+│   │   ├── main.py           # App entry, CORS, routers
+│   │   ├── config.py         # Settings (env vars)
+│   │   ├── db.py             # SQLAlchemy engine + session
+│   │   ├── models.py         # 9 database tables
+│   │   ├── schemas.py        # Pydantic models (camelCase aliases)
+│   │   ├── security.py       # JWT + bcrypt + cookie helpers
+│   │   ├── seed.py           # Default profile/preferences/categories per new user
+│   │   ├── helpers.py        # Date helpers + follow-up engines
+│   │   └── routers/          # auth, profile, preferences, categories, applications,
+│   │                         # contacts, tasks, daily_notes, career_roles, data_io, bootstrap
+│   ├── requirements.txt
+│   ├── .env.example
+│   └── run.ps1
+└── README.md
 ```
 
 ---
 
 ## 🏁 Getting Started
 
-### Prerequisites
-- [Node.js](https://nodejs.org/) 18 or later (recommended)
-- npm (comes with Node.js)
+### Use the live app
 
-### Installation
+The fastest way: open **[sarf-jobpilot.vercel.app](https://sarf-jobpilot.vercel.app/)** and **create an account**. Your data is saved server-side and works across devices.
+
+### Run locally
+
+The app has two processes — a **FastAPI backend** and a **React frontend**. You'll need a free **[Neon](https://neon.tech)** PostgreSQL database (or any Postgres connection string).
+
+#### 1. Backend
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/mohamedsarfaras/JobPilot.git
+cd backend
 
-# 2. Move into the project
-cd JobPilot
+# Create and activate a virtual environment
+python -m venv .venv
+# Windows:
+.\.venv\Scripts\Activate.ps1
+# macOS/Linux:
+# source .venv/bin/activate
 
-# 3. Install dependencies
+# Install dependencies
+pip install -r requirements.txt
+
+# Create .env from the example and fill in your values
+cp .env.example .env
+```
+
+Fill in `backend/.env`:
+
+```
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require
+JWT_SECRET=<a long random string>
+FRONTEND_ORIGIN=http://localhost:3000
+COOKIE_SECURE=false
+COOKIE_SAMESITE=lax
+```
+
+Start the server:
+
+```bash
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Verify: **http://127.0.0.1:8000/api/health** should return `{"ok":true,"db":true}`.
+The API docs are available at **http://127.0.0.1:8000/docs**.
+
+#### 2. Frontend
+
+```bash
+cd frontend
+
+# Install dependencies
 npm install
 
-# 4. Start the development server
+# Create .env pointing at the local backend
+echo "REACT_APP_API_URL=http://localhost:8000" > .env
+
+# Start the dev server
 npm start
 ```
 
-The app opens at **http://localhost:3000**.
+The app opens at **http://localhost:3000**. Register an account and you're in.
 
-### Available Scripts
+### Available Scripts (frontend)
 
 | Command | What it does |
 |---|---|
-| `npm start` | Runs the app in development mode with hot reload |
+| `npm start` | Runs the React app in development mode with hot reload |
 | `npm run build` | Creates an optimized production build in `/build` |
 | `npm test` | Runs the test runner |
-
----
-
-## ▲ Deploying to Vercel
-
-JobPilot is a static single-page app, so it deploys to Vercel's free tier in a couple of minutes.
-
-1. **Push** your code to a GitHub repository.
-2. Go to [vercel.com](https://vercel.com) and sign in with GitHub.
-3. Click **Add New → Project** and import your repository.
-4. Vercel detects **Create React App** automatically:
-   - **Build command:** `npm run build`
-   - **Output directory:** `build`
-5. Click **Deploy**. 🎉
-
-### 🔀 Why `vercel.json` matters
-
-JobPilot uses client-side routing (`/applications`, `/people`, `/daily-activity`, `/settings`). Without a rewrite rule, refreshing the page on one of those URLs, or opening a direct link to it, returns a 404, because those paths don't exist as real files on the server.
-
-The project includes a `vercel.json` with a catch-all rewrite that sends every path to `index.html` so React Router can take over:
-
-```json
-{
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
-}
-```
-
-> 💡 The file currently lives in `public/`. If refreshing a deep link such as `/applications` gives you a 404 on your own deployment, move `vercel.json` to the **project root** (next to `package.json`).
 
 ---
 
@@ -208,31 +252,55 @@ Once installed, JobPilot opens in its own window with no browser chrome.
 
 ## 🔒 Privacy
 
-**Your data never leaves your device.**
+**Your data is stored in the cloud, tied to your account.**
 
-- All applications, contacts, tasks, notes, profile details and your profile photo are stored in your browser's **`localStorage`**.
-- There is **no server, no database, no account and no analytics**.
-- Nothing is uploaded anywhere. Clearing your browser data, or using a different browser or device, means starting fresh.
+- All applications, contacts, tasks, notes, profile details, career roles and your profile photo are stored in a **PostgreSQL database (Neon)**, associated with your user account.
+- **Passwords are hashed with bcrypt** — they are never stored in plain text.
+- Sessions use **HTTP-only JWT cookies** — they cannot be read from JavaScript, and are protected against XSS-based token theft.
+- **Per-user data isolation** — every API query is scoped by your user ID. You can only see and modify your own data.
+- **Export or delete anytime** — go to **Settings → Data & Export** for a full JSON backup, or **Settings → Danger Zone → Clear All Data** to wipe everything.
 - The only external requests are the background images for the optional motivational quote cards (loaded from Unsplash). You can turn them off in **Settings → Preferences**.
 
-⚠️ Because data lives in the browser, **back up regularly**: go to **Settings → Data & Export → JSON Backup**. You can restore a backup or move to a new device with **Import**.
+⚠️ **Back up regularly** — even in the cloud, a local JSON backup is good practice: go to **Settings → Data & Export → JSON Backup**.
 
 ---
 
 ## 🛣️ Ideas for the Future (Version 2)
 
-- **Cloud Sync**: Optional account creation to sync data across devices automatically.
 - **Kanban Board**: A drag-and-drop board view for the application pipeline.
 - **Browser Extension**: A Chrome extension to save job postings directly into JobPilot with one click.
 - **AI Resume Tailor**: Integrate an AI API to automatically tailor your resume for a specific job description.
 - **Interview Prep Tracker**: A new tab to save common questions and your answers for specific companies.
 - **Offline Support**: Full PWA offline support using a service worker.
+- **Agentic AI Integration**: Let an AI agent read your AI Career Brief, suggest follow-ups, and draft messages directly in the app.
+- **Auth Hardening**: Rate-limiting on auth endpoints, refresh tokens with shorter JWT expiry, and session revocation.
+- **Email Verification**: Confirm email addresses on signup with a verification link.
+
+---
+
+## 🚀 Deploying It Yourself
+
+The live app is deployed on **Vercel** (frontend), **Render** (backend), and **Neon** (PostgreSQL). To deploy your own copy:
+
+1. **Database**: Create a free project at [neon.tech](https://neon.tech) and copy the connection string.
+2. **Backend on Render**:
+   - New → Web Service → connect the repo → **Root Directory** = `backend`
+   - **Runtime**: Python 3.12 (set env var `PYTHON_VERSION=3.12.8`)
+   - **Build Command**: `pip install -r requirements.txt`
+   - **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+   - Env vars: `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_ORIGIN=https://<your-vercel-url>`, `COOKIE_SECURE=true`, `COOKIE_SAMESITE=none`
+3. **Frontend on Vercel**:
+   - Import the repo → **Root Directory** = `frontend`
+   - Env var: `REACT_APP_API_URL=https://<your-render-service>.onrender.com`
+   - Redeploy.
+
+> ⚠️ **Cross-site cookies:** since Vercel and Render are on different domains, the backend must set `SameSite=None; Secure` (via the `COOKIE_SECURE` and `COOKIE_SAMESITE` env vars) and `FRONTEND_ORIGIN` must exactly match your Vercel URL — no trailing slash.
 
 ---
 
 <div align="center">
 
-Built with ☕ and React by **[Mohamed Sarfaras](https://github.com/mohamedsarfaras)**
+Built with ☕, React and FastAPI by **[Mohamed Sarfaras](https://github.com/mohamedsarfaras)**
 
 ⭐ If JobPilot helps your job search, consider starring the repo!
 
